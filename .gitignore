@@ -1,0 +1,6 @@
+node_modules
+art/*.npy
+art/*.npz
+art/__pycache__
+art/nohup.out
+art/show.py
