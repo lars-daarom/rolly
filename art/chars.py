@@ -54,17 +54,18 @@ def hero(m,gl,ey,pose='joy'):
                 V.append([x,-.985+.42*x*x+.12*(hz-.2-z)-.03*(1-r),z]);C.append(mix('#7a1f1a','#ff7f78',(r*math.sin(a)-.5)*5))
         m.add(V,grid_faces(10,25),np.array(C));smile(m,(0,-.97,hz-.2),.36,.6,c='#7a1f1a',r=.03) if 0 else None
         tube(m,[[.37*math.cos(a),-.975+.05*math.cos(a)**2+.043*math.sin(a),hz-.2-.37*math.sin(a)] for a in np.linspace(0,math.pi,20)]+[[x,-.985+.4*x*x,hz-.2] for x in np.linspace(-.37,.37,9)],.028,'#8c2f14',8)
+    elif pose=='brave':smile(m,(0,-.95,hz-.36),.26,.26,r=.04)
     elif pose=='sad':smile(m,(0,-.94,hz-.5),.2,-.24,r=.035)
     for q in(-1,1):
-        up=pose=='joy'
+        up=pose=='joy';br=pose=='brave'
         # brows
-        tube(m,smooth_path([[q*.18,-.98,hz+(.74 if up else .58)],[q*.36,-.9,hz+(.8 if up else .52)],[q*.56,-.78,hz+(.68 if up else .38)]],5),.045,'#a8380a',8)
+        tube(m,smooth_path([[q*.18,-1.0,hz+(.74 if up else .5 if br else .58)],[q*.36,-.9,hz+(.8 if up else .64 if br else .52)],[q*.56,-.78,hz+(.68 if up else .72 if br else .38)]],5),.045,'#a8380a',8)
         sphere(m,(q*.62,-.74,hz-.24),.13,'#ff9e7a',14,8,(1,.4,.7))
         # antennae
         e=[q*.85,-.2,hz+1.05] if up else [q*.95,-.35,hz+.55]
         tube(gl,smooth_path([[q*.3,-.1,hz+.7],[q*.42,-.12,hz+1.05],e],7),.055,OR2,8);sphere(gl,e,.13,'#ffd05a',14,10)
         # arms and feet
-        hand=[q*1.42,-.42,2.05] if up else [q*.98,-.62,.72]
+        hand=[q*1.42,-.42,2.05] if up else [q*1.05,-.78,1.35] if br else [q*.98,-.62,.72]
         tube(gl,smooth_path([[q*.78,-.25,1.45],[q*1.12,-.4,1.5 if up else 1.12],hand],6),np.linspace(.15,.11,13),OR2,12);sphere(gl,hand,.19,'#ffb04d',16,12)
         sphere(gl,(q*.42,-.32,.12),.32,OR2,20,12,(1,1.35,.55))
 def shell(m,**k):ball(m,**k)
@@ -90,6 +91,52 @@ def toad_body(name='toad'):
         k=np.clip((-v[1]-.72)*5,0,1)*np.clip((.84-v[2])*7,0,1);c=mix(c,TB,k)
         C.append(c)
     m=M();m.add(W,[list(p.vertices) for p in me.polygons],np.array(C));return m
+def cap(m,r,d,ang,c,sx=1,n=7,k=36,c2=None):
+    """a smooth round patch lying on the eyeball, facing d"""
+    d=np.array(d,float);d/=np.linalg.norm(d);u=np.array([1.,0,0]);w=np.cross(d,u);w/=np.linalg.norm(w);V=[];C=[]
+    for i in range(n):
+        for j in range(k):
+            t=2*math.pi*j/k;a=ang*i/(n-1);e=np.array([sx*math.cos(t),math.sin(t)])*math.sin(a);z=math.sqrt(max(0,1-e@e))
+            V.append(r*(u*e[0]+w*e[1]+d*z));C.append(mix(c,c2 or c,(i/(n-1)-.55)*3))
+    F=grid_faces(n,k,True);A=np.array(V);q=F[-1];
+    if np.dot(np.cross(A[q[1]]-A[q[0]],A[q[2]]-A[q[0]]),d)<0:F=[x[::-1] for x in F]
+    m.add(A,F,np.array(C))
+def toad_eye(m,r=.37,look=.7):
+    d=np.array([0,-math.cos(look),math.sin(look)])
+    sphere(m,(0,0,0),r,'#fff6dc',32,22)
+    cap(m,r*1.012,d,.74,'#ffc02a',c2='#e8780c');cap(m,r*1.03,d,.4,'#141a14',sx=1.3)
+    h=d*r*1.0+np.array([.1,-.0,.1]);h=h/np.linalg.norm(h)*r*1.02;sphere(m,h,.07,'#ffffff',12,8)
+def toad_lid(m,r=.395,c='#6f9136',c2='#4d7131'):
+    V=[];C=[];n,k=12,30
+    for i in range(n+2):
+        e=min(i,n-1);ph=math.pi*.5*e/(n-1);rr=r if i<n else r*(.93 if i==n else .8)
+        for j in range(k):
+            t=2*math.pi*j/k;V.append([rr*math.sin(ph)*math.cos(t),rr*math.sin(ph)*math.sin(t),rr*math.cos(ph)]);C.append(mix(c,c2,(ph-1.25)*4))
+    m.add(np.array(V),[q[::-1] for q in grid_faces(n+2,k,True)],np.array(C))
+def snail(m,shell='#d98a4a',body='#f3cf8e'):
+    # crawls along +X
+    tube(m,smooth_path([[-.55,0,.05],[-.2,0,.1],[.25,0,.12],[.48,0,.26],[.56,0,.42]],6),np.r_[np.linspace(.04,.15,8),np.linspace(.15,.15,17)],body,12)
+    sphere(m,(.57,0,.46),.17,body,16,12)
+    for q in(-1,1):
+        tube(m,[[.6,q*.07,.56],[.64,q*.11,.7],[.67,q*.14,.8]],.03,body,6);sphere(m,(.68,q*.15,.84),.085,'#ffffff',12,8);sphere(m,(.745,q*.16,.85),.05,NAVY,8,6)
+    sphere(m,(-.1,0,.42),.4,shell,34,24,(1,.72,1),fn=lambda U:np.array([mix('#ffd9a0',shell,abs(((math.hypot(u[0],u[2])*1.9-math.atan2(u[2],u[0])/(2*math.pi))%1)*2-1)*2-.35) for u in U]))
+def acorn(m):
+    lathe(m,[(.002,0),(.16,.02),(.28,.16),(.32,.32),(.3,.46)],['#8a4f22','#c47a35','#e09a4c','#e8a95a','#d08a40'],24)
+    lathe(m,[(.36,.42),(.38,.5),(.33,.64),(.2,.76),(.05,.8),(.002,.8)],['#5d3a1e','#7b5230','#8a6038','#7b5230','#6b4526','#6b4526'],24,wob=.05);tube(m,[[0,0,.78],[.03,0,.9],[.08,0,.96]],.035,'#5d3a1e',7)
+def lantern(m):
+    lathe(m,[(.3,0),(.3,.07),(.12,.1),(.1,.3),(.24,.34),(.24,.38)],'#7a5634',20);lathe(m,[(.3,.8),(.22,.92),(.08,1.0),(.002,1.02)],'#d8703c',20)
+    for i in range(4):a=i*math.pi/2+.4;tube(m,[[.22*math.cos(a),.22*math.sin(a),.36],[.24*math.cos(a),.24*math.sin(a),.82]],.025,'#7a5634',6)
+def glass(m,c='#fff0b0'):lathe(m,[(.002,.36),(.17,.38),(.21,.5),(.21,.68),(.17,.8),(.002,.82)],c,20)
+def jar(m):
+    lathe(m,[(.002,.02),(.3,.02),(.35,.1),(.35,.5),(.26,.6),(.26,.66)],['#e08a14','#ffb52a','#ffc63e','#ffd768','#ffe9a8','#ffe9a8'],26);lathe(m,[(.3,.64),(.31,.68),(.31,.78),(.27,.8),(.002,.81)],['#c4622c','#e07a3e','#e07a3e','#f0935a','#f0935a'],24)
+    for a,z in((-1.2,.25),(-1.9,.42),(-.6,.4)):sphere(m,(.33*math.cos(a),.33*math.sin(a),z),.06,'#ffffff',8,6)
+def dew(m):
+    lathe(m,[(.002,0),(.13,.02),(.21,.12),(.22,.22),(.16,.36),(.07,.5),(.002,.6)],['#3aa0d8','#4db4e6','#6cc8f0','#8ad8f6','#b0e8fb','#d8f6ff','#ffffff'],20);sphere(m,(-.08,-.16,.26),.05,'#ffffff',8,6)
+def firefly(m,gl,at,s=1,yaw=0):
+    R=Rz(yaw);at=np.array(at,float);p=lambda v:at+R@np.array(v,float)*s
+    sphere(m,p((0,-.02,.1)),.13*s,'#4a3524',12,8)
+    for q in(-1,1):sphere(m,p((q*.06,-.13,.13)),.055*s,'#ffffff',10,8);sphere(m,p((q*.055,-.175,.135)),.03*s,NAVY,8,6);w=M();leaf(w,(0,0,0),.36,.13,0,.3,'#e6f7ff','#bfe6f5',.1,6,4);m.merge(w,lambda v,q=q:(v@Rz(-q*1.25).T)@R.T*s+p((0,.02,.2)))
+    sphere(gl,p((0,.14,.0)),.16*s,'#ffe97a',14,10,(1,1.2,1))
 S=reset(24);world('#ffffff',1)
 parts={}
 def ao(m,name,k=.75):
@@ -116,9 +163,8 @@ if __name__=='__main__':
             c=mix('#ffd23f','#fff0a8',(top>.55)*1.);c=mix(c,'#ff9d1c',(abs(math.cos(a))<.13 and top>0)*.8) if t<.93 else c;C.append(c if top>-.2 else lin('#d1781a'))
     m.add(V,grid_faces(n,k,True),np.array(C));sphere(m,(0,0,.26),.25,'#ffd23f',20,14,(1,1,.69));sphere(m,(FL,0,.26),.15,'#ffd23f',16,10,(1,1,.97));sphere(m,(0,0,.44),.13,'#e8483f',16,8,(1,1,.5));ao(m,'flipper',.6)
     ao(toad_body(),'toad',.8)
-    m=M();sphere(m,(0,0,0),.3,G1,18,10,fn=lambda U:np.array([lin('#8aab42') for u in U]));ao(m,'lid',.1)
-    m=M()
-    sphere(m,(0,0,0),.27,'#ffd84a',20,14);sphere(m,(0,-.15,.02),.17,NAVY,16,10,(1.35,.75,.75));sphere(m,(.06,-.255,.1),.05,'#ffffff',8,6);ao(m,'toadEye',.1)
+    m=M();toad_eye(m);ao(m,'toadEye',.1)
+    m=M();toad_lid(m);ao(m,'lid',.1)
     m=M();V=[];C=[]
     sphere(m,(0,0,0),1,'#6b1a2a',28,14,(1,.42,1),fn=lambda U:np.array([mix('#8a1830','#ff8c92',np.clip((.42-u[2]-.9*u[0]**2)*6,0,1)) for u in U]));ao(m,'toadMouth',.1)
     m=M();smile(m,(0,0,0),.62,.34,c='#33501f',r=.035);ao(m,'toadLip',.1)
@@ -147,4 +193,11 @@ if __name__=='__main__':
     # firefly lamp insert: a petal shape
     # plunger: coiled fern
     m=M();a=np.linspace(0,12*math.pi,130);tube(m,np.c_[.16*np.cos(a),a/(12*math.pi),.27+.16*np.sin(a)],.035,'#b7e25f',6);sphere(m,(0,1.0,.27),.24,'#ff8f7a',16,10,(1,.45,1));ao(m,'plunger',.4)
+    for nm,fn in(('snail',snail),('acorn',acorn),('lantern',lantern),('glass',glass),('jar',jar),('dew',dew)):
+        m=M();fn(m);ao(m,nm,.5 if nm in('snail','acorn','lantern') else .15)
+    m=M();n,k=7,36;V=[];C=[]
+    for i in range(n):
+        for j in range(k):
+            a=2*math.pi*j/k;q=i/(n-1);R=q*(1+.09*math.sin(3*a+1)+.06*math.sin(5*a));V.append([R*math.cos(a),R*math.sin(a),.035+.03*math.sin(q*9)*(1-q)]);C.append(mix('#5a3a20','#8a5d33',.5+.5*math.sin(q*9)))
+    m.add(V,grid_faces(n,k,True),np.array(C));ao(m,'mud',.1)
     np.savez('chars.npz',**{f'{k}__{i}':a for k,v in parts.items() for i,a in enumerate(v)})

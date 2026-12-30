@@ -32,7 +32,8 @@ export function rampAt(s) {
 }
 const REST = -.52, UP = .5, WUP = 21, WDN = 11;
 export class World {
-  constructor(emit) {
+  constructor(emit, o = {}) {
+    this.bumpers = o.bumpers || L.bumpers; this.wind = o.wind || 0; this.props = (o.props || []).map((q, i) => ({ on: true, x0: q.x, ph: i * 1.7, dir: 1, cd: 0, stun: 0, lit: 0, ...q }));
     this.emit = emit; this.balls = []; this.flip = L.flippers.map(f => ({ ...f, a: REST, w: 0, on: false }));
     this.bugsUp = [true, true, true]; this.toad = { x: L.toad[0], y: L.toad[1], r: L.tr, vx: 0, open: false }; this.kick = false; this.t = 0; this.acc = 0; this.slow = 1;
   }
@@ -45,6 +46,7 @@ export class World {
       const to = f.on ? UP : REST, d = to - f.a, w = f.on ? WUP : -WDN;
       if (Math.abs(d) <= Math.abs(w) * H) { f.a = to; f.w = 0; } else { f.a += w * H; f.w = w; }
     }
+    for (const q of this.props) { q.cd -= H; if (q.mx) { if (q.stun > 0) q.stun -= H; else { q.ph += H * q.sp; const x = q.x0 + Math.sin(q.ph) * q.mx; q.dir = x >= q.x ? 1 : -1; q.x = x; } } }
     for (const b of this.balls) if (!b.held) b.ramp != null ? this.ride(b) : this.roll(b);
     const n = this.balls;
     for (let i = 0; i < n.length; i++) for (let j = i + 1; j < n.length; j++) {
@@ -75,7 +77,14 @@ export class World {
     if (!b.under) this.cap(b, lg);
     for (let i = 0; i < 3; i++) if (this.bugsUp[i]) this.cap(b, bugSegs[i]);
     for (const f of this.flip) this.flipper(b, f);
-    L.bumpers.forEach(([x, y], i) => this.disc(b, x, y, L.br, 11.5, 'bumper', i));
+    this.bumpers.forEach(([x, y], i) => this.disc(b, x, y, L.br, 11.5, 'bumper', i));
+    if (!b.lane) for (let i = 0; i < this.props.length; i++) {
+      const q = this.props[i]; if (!q.on) continue; const d = Math.hypot(b.x - q.x, b.y - q.y);
+      if (q.k === 'mud') { if (d < q.r) { const s = 1 - 1.5 * H; b.vx *= s; b.vy *= s; if (!(q.cd > 0) && Math.hypot(b.vx, b.vy) > 3) { q.cd = .09; this.emit('mud', b, i); } } }
+      else if (q.k === 'drop') { if (d < q.r + R + .08) { q.on = false; this.emit('prop', b, i); } }
+      else this.disc(b, q.x, q.y, q.r, q.k === 'snail' ? 6 : 4, 'prop', i);
+    }
+    if (this.wind && !b.lane) b.vx += Math.sin(this.t * .7) * this.wind * H;
     const T = this.toad; T.x += 0; const dx = b.x - T.x, dy = b.y - T.y;
     if (T.open && dx * dx + dy * dy < (T.r + R) ** 2 && dy < -.45 * Math.abs(dx)) { this.emit('swallow', b); return; }
     this.disc(b, T.x, T.y, T.r, 3.2, 'toad', 0);
@@ -83,6 +92,7 @@ export class World {
     if (py < 1.12 && b.y >= 1.12 && b.x > 1.5 && b.x < 3.2 && b.vy > 4 && !(b.noramp > this.t)) { b.ramp = .1; b.rv = Math.max(v * .92, 0); b.sure = v > 11.5; this.emit('pipe', b, v); return; }
     // aim help: a shot that is nearly right bends towards the rain pipe
     if (b.y > -3.5 && b.y < 1 && b.vy > 9) { const tt = (1.1 - b.y) / b.vy, m = b.x + b.vx * tt - 2.38; if (Math.abs(m) < .95) b.vx -= m / Math.max(tt, .05) * 9 * H; }
+    if (b.y > -3 && b.y < .2 && b.vy > 9 && b.vx < 0) { const tt = (.5 - b.y) / b.vy, m = b.x + b.vx * tt + 4.55; if (Math.abs(m) < .8) b.vx -= m / Math.max(tt, .05) * 9 * H; }
     // left orbit spinner
     if ((py - L.spinner[1]) * (b.y - L.spinner[1]) < 0 && b.x < -4.1) this.emit('spin', b, b.vy);
     if (b.x < -4.1 && py < 3.2 && b.y >= 3.2 && b.vy > 4) b.orb = this.t; if (b.orb && this.t - b.orb < 2.5 && b.x > 1 && b.y > 5) { b.orb = 0; this.emit('orbit', b); }

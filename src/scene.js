@@ -74,16 +74,16 @@ export async function createView(canvas, onProgress) {
   };
   const node = p => { const n = new TransformNode('n', sc); n.parent = p || null; return n; };
   // actors
-  const bumpers = L.bumpers.map(([x, y]) => { const m = part('bumper', .75); m.position = V(x, y); return m; });
+  let bumpers = [], bumpAt = [], props = [];
   const flips = L.flippers.map(f => { const n = node(); n.position = V(f.x, f.y); const m = part('flipper', .6, n); if (f.s < 0) m.scaling.x = -1; return n; });
   const bugs = L.bugs.map(([x, y]) => { const m = part('bug', .9); m.position = V(x, y); return m; });
   const lily = part('lily', .2), toad = node(), tb = part('toad', .5, toad), lip = part('toadLip', .3, toad), mouth = part('toadMouth', .3, toad), crown = part('crown', .9, toad); lip.position = new Vector3(0, .74, -1.03); mouth.position = new Vector3(0, .58, -.98); crown.position = new Vector3(0, 1.32, .02);
-  const te = [-1, 1].map(q => { const n = node(toad); n.position = new Vector3(q * .5, 1.38, -.55); const e = part('toadEye', 1, n), l = part('lid', .4, n); l.scaling.setAll(1.02); return { n, e, l }; });
+  const te = [-1, 1].map(q => { const n = node(toad); n.position = new Vector3(q * .5, 1.44, -.56); const e = part('toadEye', 1, n), l = part('lid', .45, n); return { n, e, l, q }; }); let lidA = .5;
   const spinner = part('spinner', .6); spinner.position = V(L.spinner[0], L.spinner[1], .5);
   const gates = [part('gate', .5), part('gate', .5)]; gates[0].position = V(5, 5.05); gates[0].rotation.y = -Math.atan2(.75, .75); gates[1].position = V(-3.2, 6.5); gates[1].rotation.y = Math.atan2(.86, .54) ; gates[1].scaling.x = 1.2;
   const plunger = part('plunger', .5); plunger.position = V(4.62, -9.75);
   const rollys = [0, 1, 2, 3].map(() => { const n = node(), s = part('rolly', .75, n), f = part('rollyFace', .95, n); s.rotationQuaternion = new Quaternion(); f.rotationQuaternion = new Quaternion(); n.setEnabled(false); return { n, s, f, e: 0, q: new Quaternion(), id: 0 }; });
-  const shadow = new Quads(sc, 14, false, 1), lamps = new Quads(sc, 90, false, 2), fx = new Quads(sc, 220, false, 5);
+  const shadow = new Quads(sc, 34, false, 1), lamps = new Quads(sc, 130, false, 2), fx = new Quads(sc, 220, false, 5);
   // camera
   const cam = new TargetCamera('c', V(0, -20, 20), sc); cam.minZ = 3; cam.maxZ = 90; cam.fov = .5; let up = new Vector3(0, 1, 0), right = new Vector3(1, 0, 0);
   const pose = { game: null, menu: null }, view = { mix: 0, target: 0, shake: 0, insetTop: .1, insetBot: .02 };
@@ -104,15 +104,16 @@ export async function createView(canvas, onProgress) {
   view.q = 1;
   const cp = new Vector3(), ca = new Vector3(), tmp = new Quaternion(), ax = new Vector3(), S2 = new Vector3();
   const faceQ = Quaternion.RotationAxis(new Vector3(1, 0, 0), .75);
-  let world = 0, flashB = [0, 0, 0], flashT = 0, bugA = [1, 1, 1], time = 0; const P = [];
+  let W = WORLDS[0], flashB = [0, 0, 0, 0, 0, 0], flashT = 0, bugA = [1, 1, 1], time = 0; const P = [];
   const lerp = (a, b, k) => a + (b - a) * k;
   function burst(x, y, h, n, col, sp = 4, kind = 0, size = .14) { for (let i = 0; i < n && P.length < 170; i++) { const a = Math.random() * 6.28, v = sp * (.4 + Math.random() * .6); P.push({ x, y, h, vx: Math.cos(a) * v, vy: Math.sin(a) * v, vh: sp * (.5 + Math.random()), l: 1, d: 1.2 + Math.random(), col: Array.isArray(col[0]) ? col[i % col.length] : col, kind, s: size * (.6 + Math.random() * .8), r: Math.random() * 6 }); } }
   const ff = Array.from({ length: 26 }, (_, i) => ({ x: (Math.random() - .5) * 15, y: -8 + Math.random() * 19, h: .8 + Math.random() * 2, p: Math.random() * 9 }));
+  const FR = [], BR = new Vector3(1.5, 1.2, .7), DK = new Vector3(.2, .24, .3), glow = (x, y, h, s, a, core) => fx.add(x, h, y, right.x * s, right.y * s, right.z * s, up.x * s, up.y * s, up.z * s, 1, core ? 1 : .84, core ? .8 : .35, a, 0);
   const st = { spin: 0, spinV: 0, wake: 0, open: 0, squash: 0, chew: 0, crown: false, charge: 0, dead: 0 };
   function update(dt, w, g) {
-    time += dt; const W = WORLDS[world], k = 1 - Math.exp(-dt * 1.6); uni.n = lerp(uni.n, W.n, k);
+    time += dt; const k = 1 - Math.exp(-dt * 1.6); uni.n = lerp(uni.n, W.n, k);
     for (const u of ['tint', 'keyC', 'sky', 'bounce']) { uni[u].x = lerp(uni[u].x, W[u][0], k); uni[u].y = lerp(uni[u].y, W[u][1], k); uni[u].z = lerp(uni[u].z, W[u][2], k); }
-    const c = Color4.FromHexString(W.bg + 'ff'); sc.clearColor.r = lerp(sc.clearColor.r, c.r, k); sc.clearColor.g = lerp(sc.clearColor.g, c.g, k); sc.clearColor.b = lerp(sc.clearColor.b, c.b, k);
+    const c = W.c ||= Color4.FromHexString(W.bg + 'ff'); sc.clearColor.r = lerp(sc.clearColor.r, c.r, k); sc.clearColor.g = lerp(sc.clearColor.g, c.g, k); sc.clearColor.b = lerp(sc.clearColor.b, c.b, k);
     for (const m of [bm, gm]) { m.setFloat('time', time); m.setFloat('mixN', uni.n); m.setVector3('tint', uni.tint); }
     // camera
     view.mix += (view.target - view.mix) * (1 - Math.exp(-dt * 2.6)); const e = view.mix * view.mix * (3 - 2 * view.mix); Vector3.LerpToRef(pose.menu.pos, pose.game.pos, e, cp); Vector3.LerpToRef(pose.menu.at, pose.game.at, e, ca);
@@ -120,14 +121,15 @@ export async function createView(canvas, onProgress) {
     view.shake *= Math.exp(-dt * 9); cp.x += Math.sin(time * 71) * view.shake * .12; cp.z += Math.cos(time * 63) * view.shake * .12; cam.position.copyFrom(cp); cam.setTarget(ca); right = cam.getDirection(Vector3.Right()); up = cam.getDirection(Vector3.Up());
     for (const m of mats) { m.setVector3('eye', cp); m.setVector3('tint', uni.tint); m.setVector3('keyC', uni.keyC); m.setVector3('sky', uni.sky); m.setVector3('bounce', uni.bounce); }
     // bumpers, flippers
-    bumpers.forEach((m, i) => { const f = flashB[i] = Math.max(0, flashB[i] - dt * 4), b = Math.sin(f * 9) * f; m.scaling.set(1 + b * .2, 1 - b * .28, 1 + b * .2); m.material.setFloat('flash', f * f * .45); shadow.flat(L.bumpers[i][0] + .1, L.bumpers[i][1] - .06, .012, 1.05, [0, .05, .04], .55, 0); });
+    bumpers.forEach((m, i) => { const f = flashB[i] = Math.max(0, flashB[i] - dt * 4), b = Math.sin(f * 9) * f; m.scaling.set(1 + b * .2, 1 - b * .28, 1 + b * .2); m.material.setFloat('flash', f * f * .45); shadow.flat(bumpAt[i][0] + .1, bumpAt[i][1] - .06, .012, 1.05, [0, .05, .04], .55, 0); });
     flips.forEach((n, i) => { n.rotation.y = -w.flip[i].a * w.flip[i].s; });
     bugs.forEach((m, i) => { bugA[i] = lerp(bugA[i], w.bugsUp[i] ? 1 : 0, 1 - Math.exp(-dt * 12)); m.position.y = -.75 * (1 - bugA[i]); m.rotation.z = Math.sin(time * 2 + i) * .04; m.setEnabled(bugA[i] > .04); });
     // the toad
     const T = w.toad; toad.position.set(T.x, .1, T.y); lily.position.set(T.x, 0, T.y - .05); const awake = st.wake = lerp(st.wake, g.boss ? 1 : 0, 1 - Math.exp(-dt * 6)); st.open = lerp(st.open, T.open ? 1 : 0, 1 - Math.exp(-dt * 14)); st.squash *= Math.exp(-dt * 6); st.chew = Math.max(0, st.chew - dt);
     const br = Math.sin(time * (g.boss ? 3.4 : 1.5)) * .022 + Math.sin(time * 26) * st.squash * .16 + (st.chew > 0 ? Math.sin(time * 20) * .05 : 0); toad.scaling.set(1.06 + br, 1.06 - br * 1.3 + awake * .06, 1.06 + br); tb.material.setFloat('flash', flashT = Math.max(0, flashT - dt * 3.5));
     mouth.scaling.set(.72 * st.open + .001, .8 * st.open + .001, .5 * st.open + .001); lip.setEnabled(st.open < .3); crown.setEnabled(st.crown);
-    const bl = w.balls[0], look = bl ? Math.atan2(bl.x - T.x, T.y - bl.y) : 0, blink = Math.sin(time * .9) > .985 ? 0 : 1; te.forEach(({ e, l }) => { e.rotation.y = -Math.max(-.7, Math.min(.7, look)) * awake; const o = awake * blink; l.position.set(0, .14 * o, .1 * o); l.scaling.setAll(1.03 - .1 * o); });
+    const bl = w.balls[0], look = g.menu ? Math.sin(time * .5) * .35 : bl ? Math.atan2(bl.x - T.x, T.y - bl.y) : 0, bt = time % (awake > .5 || g.menu ? 3.7 : 5.5), blink = bt < .16 || st.chew > 0; lidA = lerp(lidA, blink ? -.75 : g.menu ? 1.0 : lerp(.68, 1.5, awake) - Math.min(.3, st.squash * .4), 1 - Math.exp(-dt * (blink ? 30 : 12)));
+    te.forEach(({ e, l, q }) => { e.rotation.y = -Math.max(-.6, Math.min(.6, look)); e.rotation.x = g.menu ? -.45 : 0; l.rotation.x = lidA; l.rotation.z = -q * .18 * awake; });
     shadow.flat(T.x + .1, T.y - .1, .02, 1.75, [0, .08, .1], .5, 0);
     st.spinV *= Math.exp(-dt * 1.1); st.spin += st.spinV * dt; spinner.rotation.x = st.spin; gates[0].position.y = 0; plunger.scaling.z = 1.05 - st.charge * .5;
     // the ball(s)
@@ -147,18 +149,44 @@ export async function createView(canvas, onProgress) {
     const arrow = (x0, y0, x1, y1, n) => { const r = Math.atan2(y1 - y0, x1 - x0) - Math.PI / 2; for (let i = 0; i < n; i++) { const q = i / (n - 1), a = Math.max(0, Math.sin(time * 6 - i * 1.1)); lamps.flat(lerp(x0, x1, q), lerp(y0, y1, q), .022, .3, [1, .88, .35], .35 + .65 * a, 2, r); } };
     if (g.playing) {
       const id = g.goal; if (id === 'pipe') arrow(1.15, -2.3, 2.2, .5, 4); if (id === 'spin') arrow(-3.1, -1.75, -4.25, .8, 4); if (id === 'boss') arrow(.1, -.2, .33, 4.1, 5);
-      if (id === 'mush') L.bumpers.forEach(([x, y], i) => lamps.flat(x, y, .02, .95 + .06 * pulse, [1, .85, .35], .4 + .6 * Math.max(0, Math.sin(time * 6 - i * 2)), 3)); if (id === 'bugs') L.bugs.forEach(([x, y], i) => w.bugsUp[i] && lamps.flat(x - .85, y, .022, .26, [1, .88, .35], .35 + .65 * Math.max(0, Math.sin(time * 6 - i)), 2, -Math.PI / 2));
+      if (id === 'mush') bumpAt.forEach(([x, y], i) => lamps.flat(x, y, .02, .95 + .06 * pulse, [1, .85, .35], .4 + .6 * Math.max(0, Math.sin(time * 6 - i * 2)), 3)); if (id === 'bugs') L.bugs.forEach(([x, y], i) => w.bugsUp[i] && lamps.flat(x - .85, y, .022, .26, [1, .88, .35], .35 + .65 * Math.max(0, Math.sin(time * 6 - i)), 2, -Math.PI / 2));
       if (w.kick) lamps.flat(-4.57, -5.2, .02, .22, [.45, .95, .45], .75 + .25 * pulse, 1); if (g.save > 0) { const a = g.save < 3 ? (Math.sin(time * 14) > 0 ? 1 : .25) : 1; lamps.flat(L.cx, -8.35, .02, .3, [.4, .9, 1], a, 1); lamps.flat(L.cx, -8.35, .025, .8, [.3, .8, 1], .35 * a, 0); }
     }
+    // level props
+    for (const o of props) {
+      const p = o.p, m = o.m; o.f = Math.max(0, o.f - dt * 4); if (!p.on) { o.s = lerp(o.s, 0, 1 - Math.exp(-dt * 16)); if (o.s < .03) { m.setEnabled(false); continue; } } const z = o.s, want = g.goal === p.k, bump = Math.sin(o.f * 9) * o.f * .22;
+      m.position.set(p.x, 0, p.y); m.scaling.set(z * (1 + bump), z * (1 - bump), z * (1 + bump));
+      if (p.k === 'mud') { m.scaling.set(p.r, 1, p.r); continue; }
+      if (p.k === 'drop') { m.position.y = .12 + Math.sin(time * 3 + p.x * 2) * .07; m.scaling.scaleInPlace(1.12); shadow.flat(p.x + .05, p.y - .05, .02, .34, [0, .05, .05], .55 * z, 0); lamps.flat(p.x, p.y, .018, .5, [.45, .85, 1], .3 * z, 0); continue; }
+      shadow.flat(p.x + .07, p.y - .06, .02, p.r * 1.75, [0, .04, .03], .6 * z, 0); m.material.setFloat('flash', o.f * .4);
+      if (want) lamps.flat(p.x, p.y, .02, p.r * 1.7, [1, .85, .35], .3 + .45 * Math.max(0, Math.sin(time * 5 - p.x)), 3);
+      if (p.k === 'snail') { o.r = lerp(o.r, p.dir > 0 ? 0 : Math.PI, 1 - Math.exp(-dt * 7)); m.rotation.y = o.r; const c = p.stun > 0; m.scaling.x *= (c ? .82 : 1) + Math.sin(time * 5) * .03; m.position.x += c ? Math.sin(time * 40) * .02 : 0; m.scaling.scaleInPlace(1.15); }
+      if (p.k === 'acorn') m.rotation.z = Math.sin(time * 2 + p.x) * .05;
+      if (p.k === 'lamp') { const on = p.lit > 0 && (p.lit > 5 || Math.sin(time * 14) > -.2); m.scaling.scaleInPlace(1.3); o.g.material.setVector3('tint', on ? BR : DK); if (on) { lamps.flat(p.x, p.y, .024, 1.5, [1, .75, .3], .6, 0); glow(p.x, p.y, .85, .75, .6); } }
+      if (p.k === 'jar') { const a = .5 + .2 * Math.sin(time * 5 + p.x); m.material.setFloat('flash', o.f * .5); m.scaling.scaleInPlace(1.12); lamps.flat(p.x, p.y, .024, 1.1, [1, .8, .35], .45, 0); glow(p.x, p.y, .5, .7, a * .6); if (p.hp < 2) m.rotation.z = Math.sin(time * 9) * .06; }
+    }
+    if (w.wind && dt) { const f = Math.sin(w.t * .7); if (Math.random() < Math.abs(f) * dt * 26) P.push({ x: f > 0 ? -6 : 6, y: -7 + Math.random() * 15, h: .8 + Math.random(), vx: f * 9, vy: Math.random() - .5, vh: 0, l: 1, d: .55, col: Math.random() < .5 ? [.95, .5, .15] : [.85, .72, .2], kind: 4, s: .2, r: 0, drift: 1 }); }
+    // rescued fireflies spiral up and out of the frame
+    for (let i = FR.length - 1; i >= 0; i--) { const q = FR[i]; q.t += dt; if (q.t < 0) continue; if (q.t > 2.6) { FR.splice(i, 1); continue; } const a = q.p + q.t * 4, rr = .3 + q.t * .8, x = q.x + Math.cos(a) * rr, y = q.y + Math.sin(a) * rr * .6 + q.t * q.t * 1.3, h = .5 + q.t * 1.5; glow(x, y, h, .42, Math.min(1, (2.6 - q.t) * 2)); glow(x, y, h, .13, 1, 1); }
     // particles and fireflies
-    for (let i = P.length - 1; i >= 0; i--) { const p = P[i]; p.l -= dt * p.d; if (p.l <= 0) { P.splice(i, 1); continue; } if (!p.still) { p.x += p.vx * dt; p.y += p.vy * dt; p.vh -= 11 * dt; p.h = Math.max(.05, p.h + p.vh * dt); p.vx *= .985; p.vy *= .985; } const s = p.s * (p.still ? p.l * 1.2 : Math.min(1, p.l * 2)), a = p.still ? p.l * .5 : 1; fx.add(p.x, p.h, p.y, right.x * s, right.y * s, right.z * s, up.x * s, up.y * s, up.z * s, ...p.col, a, p.kind); }
+    for (let i = P.length - 1; i >= 0; i--) { const p = P[i]; p.l -= dt * p.d; if (p.l <= 0) { P.splice(i, 1); continue; } if (p.drift) { p.x += p.vx * dt; p.y += p.vy * dt; p.h += Math.sin(time * 6 + p.y) * dt; } else if (!p.still) { p.x += p.vx * dt; p.y += p.vy * dt; p.vh -= 11 * dt; p.h = Math.max(.05, p.h + p.vh * dt); p.vx *= .985; p.vy *= .985; } const s = p.s * (p.still ? p.l * 1.2 : Math.min(1, p.l * 2)), a = p.still ? p.l * .5 : 1; fx.add(p.x, p.h, p.y, right.x * s, right.y * s, right.z * s, up.x * s, up.y * s, up.z * s, ...p.col, a, p.kind); }
     const fa = .3 + uni.n * .7; for (const f of ff) { const x = f.x + Math.sin(time * .4 + f.p) * 1.1, y = f.y + Math.cos(time * .33 + f.p * 2) * 1.1, h = f.h + Math.sin(time * .9 + f.p) * .3, a = Math.max(0, Math.sin(time * 1.4 + f.p * 3)) * fa; if (a < .02) continue; const s = .2; fx.add(x, h, y, right.x * s, right.y * s, right.z * s, up.x * s, up.y * s, up.z * s, 1, .95, .5, a, 0); }
     shadow.done(); lamps.done(); fx.done();
+  }
+  const mix3 = (a, b, k) => a.map((v, i) => lerp(v, b[i], k));
+  function snap() { uni.n = W.n; for (const u of ['tint', 'keyC', 'sky', 'bounce']) uni[u].copyFromFloats(...W[u]); sc.clearColor.copyFrom(W.c ||= Color4.FromHexString(W.bg + 'ff')); }
+  // the story garden: q = 0 is pitch dusk, q = 1 every firefly is home
+  function setMood(q, now) { const a = { n: .92, tint: [.82, .9, 1.02], keyC: [.95, .8, .75], sky: [.32, .44, .78], bounce: [.16, .16, .2] }, b = WORLDS[0]; W = { n: lerp(a.n, 0, q), c: new Color4(...mix3([.03, .11, .17], [.18, .45, .25], q), 1) }; for (const u of ['tint', 'keyC', 'sky', 'bounce']) W[u] = mix3(a[u], b[u], q); if (now) snap(); }
+  const kill = m => { m.getChildMeshes?.().forEach(kill); const i = mats.indexOf(m.material); if (i >= 0) mats.splice(i, 1); const t = m.material; m.dispose(true); t.dispose(); };
+  function build(w) {
+    bumpers.forEach(kill); props.forEach(o => kill(o.m)); bumpAt = w.bumpers; bumpers = bumpAt.map(([x, y]) => { const m = part('bumper', .75); m.position = V(x, y); return m; });
+    props = w.props.map(p => { const m = part({ drop: 'dew', lamp: 'lantern' }[p.k] || p.k, { drop: 1, jar: .95, mud: .75, snail: .8 }[p.k] ?? .5); return { p, m, f: 0, s: 1, r: 0, g: p.k === 'lamp' ? part('glass', .6, m) : null }; });
   }
   const I = Matrix.Identity();
   return {
     engine, sc, view, st, burst, resize, update, render: () => sc.render(),
     project(x, y, h = 0) { const p = Vector3.Project(V(x, y, h), I, sc.getTransformMatrix(), new Viewport(0, 0, 1, 1)); return p; },
-    hitBumper: i => { flashB[i] = 1; }, hitToad: (f = .5) => { flashT = f; st.squash = 1; }, setWorld: (i, now) => { world = i % 4; if (now) { uni.n = WORLDS[world].n; for (const u of ['tint', 'keyC', 'sky', 'bounce']) uni[u].copyFromFloats(...WORLDS[world][u]); const c = Color4.FromHexString(WORLDS[world].bg + 'ff'); sc.clearColor.copyFrom(c); } }, bugPop: i => burst(L.bugs[i][0] - .3, L.bugs[i][1], .5, 12, [[1, .3, .25], [1, .95, .8]], 3.5),
+    hitBumper: i => { flashB[i] = 1; }, hitToad: (f = .5) => { flashT = f; st.squash = 1; }, setWorld: (i, now) => { W = WORLDS[i % 4]; if (now) snap(); }, setMood, build,
+    hitProp: i => { if (props[i]) props[i].f = 1; }, free: (x, y, n = 1) => { for (let i = 0; i < n && FR.length < 40; i++) FR.push({ x, y, t: -i * .07, p: Math.random() * 6.3 }); }, bugPop: i => burst(L.bugs[i][0] - .3, L.bugs[i][1], .5, 12, [[1, .3, .25], [1, .95, .8]], 3.5),
   };
 }
