@@ -16,3 +16,6 @@ def comic(i,gain=1.12):
     hi=i.point(lambda v:max(0,v-205)*4);b=ImageChops.add(hi.filter(ImageFilter.GaussianBlur(26)),hi.filter(ImageFilter.GaussianBlur(9)),1.7);return ImageChops.screen(i,b)
 for k in('i1','i2','i3','i4','c2','c3','e1','e2','e3','e4'):comic(Image.open(f'/tmp/p_{k}.png').crop((0,0,864,1056))).save(f'public/art/s_{k}.webp',quality=86)
 ImageEnhance.Color(Image.open('/tmp/p_map.png').convert('RGB')).enhance(1.12).save('public/art/map.webp',quality=86)
+
+for k in('b1','b2','b3','b4','b5','d1','d2','f1','f2','f3','f4','f5','f6'):comic(Image.open(f'/tmp/p_{k}.png').crop((0,0,864,1056)),1.2).save(f'public/art/s_{k}.webp',quality=86)
+ImageEnhance.Color(Image.open('/tmp/p_map2.png').convert('RGB')).enhance(1.12).save('public/art/map2.webp',quality=86)
