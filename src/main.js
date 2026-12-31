@@ -8,6 +8,14 @@ import MAP1 from './map.json';
 import MAP2 from './map2.json';
 import { LEVELS, STORY, WORLD } from './levels.js';
 const $ = id => document.getElementById(id), app = $('app'); document.documentElement.lang = lang;
+// iOS home-screen apps can report a height that is short by the status bar, which leaves an empty strip at the bottom.
+// Same cure as in Above: when the width matches the device, use the real screen height.
+const iOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1), installed = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
+function fullHeight() {
+  let h = innerHeight; if (installed && iOS) { const a = Math.max(screen.width, screen.height), b = Math.min(screen.width, screen.height), wide = innerWidth > h, full = wide ? b : a; if (Math.abs(innerWidth - (wide ? a : b)) < 2 && full > h && full - h <= 90) h = full; }
+  document.documentElement.style.setProperty('--vh', h + 'px'); if (scrollY) scrollTo(0, 0);
+}
+fullHeight(); for (const n of ['resize', 'orientationchange', 'pageshow']) addEventListener(n, () => { fullHeight(); setTimeout(fullHeight, 350); }); document.addEventListener('visibilitychange', () => setTimeout(fullHeight, 120)); setTimeout(fullHeight, 800);
 const store = { get(k, d) { try { return JSON.parse(localStorage.getItem('rolly.' + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('rolly.' + k, JSON.stringify(v)); } catch { /* private mode */ } } };
 audio.sound = store.get('sound', true); audio.music = store.get('music', true);
 let tops = store.get('tops', []), stars = store.get('w1', []);
